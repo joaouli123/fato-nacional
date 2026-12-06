@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getPublicReviewStatus,
+  hasVerifiedHumanReview,
   isPubliclyEligibleArticle,
   isSensitiveArticle,
 } from "@/lib/editorial-transparency";
@@ -57,6 +58,40 @@ describe("public editorial transparency", () => {
 
     expect(getPublicReviewStatus(reviewed).kind).toBe("verified");
     expect(isPubliclyEligibleArticle(reviewed)).toBe(true);
+  });
+
+  it("reports an automatic approval without a reviewer as automatic, never as human review", () => {
+    const automatic = article({
+      category: "financas",
+      riskLevel: "high",
+      reviewedAt: "2026-12-06T12:00:00.000Z",
+      reviewedContentHash: validHash,
+      reviewedVersionMatches: true,
+    });
+
+    expect(getPublicReviewStatus(automatic).kind).toBe("automatic");
+    expect(hasVerifiedHumanReview(automatic)).toBe(false);
+    expect(isPubliclyEligibleArticle(automatic)).toBe(true);
+  });
+
+  it("quarantines an automatic approval that does not match the displayed version", () => {
+    const stale = article({
+      category: "financas",
+      riskLevel: "high",
+      reviewedAt: "2026-12-06T12:00:00.000Z",
+      reviewedContentHash: validHash,
+      reviewedVersionMatches: false,
+    });
+    const broken = article({
+      category: "financas",
+      reviewedAt: "2026-12-06T12:00:00.000Z",
+      reviewedContentHash: "nao-e-hash",
+      reviewedVersionMatches: true,
+    });
+
+    expect(getPublicReviewStatus(stale)).toEqual({ kind: "none" });
+    expect(isPubliclyEligibleArticle(stale)).toBe(false);
+    expect(isPubliclyEligibleArticle(broken)).toBe(false);
   });
 
   it("keeps low-risk content public while reporting no human reviewer", () => {

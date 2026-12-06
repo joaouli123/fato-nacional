@@ -78,7 +78,9 @@ function contentHash(content: unknown): string {
 
 /**
  * Public article reads are publication-only. Sensitive records additionally
- * require the immutable review receipt written by the beforeChange hook below.
+ * require the review receipt written by the beforeChange hook below: either a
+ * human approval (reviewer set) or an automatic approval enabled in /admin
+ * (reviewer empty, still bound to the exact content hash).
  */
 const articleRead: Access = async ({ req }) => {
   const role = userRole(req);
@@ -96,7 +98,6 @@ const articleRead: Access = async ({ req }) => {
 
   const hasReviewReceipt: Where = {
     and: [
-      { reviewer: { exists: true } },
       { reviewedAt: { exists: true } },
       { reviewedContentHash: { exists: true } },
     ],
@@ -260,7 +261,7 @@ const Articles: CollectionConfig = {
   versions: { drafts: true },
   hooks: {
     beforeChange: [
-      async ({ data, originalDoc, req }) => {
+      async ({ data, originalDoc, req, context }) => {
         const merged = { ...(originalDoc || {}), ...(data || {}) } as Record<string, unknown>;
         const categorySlug = await resolveSlug(req.payload, "categories", merged.primaryCategory);
         const sensitive = merged.riskLevel === "high" || categorySlug === "financas";
@@ -270,7 +271,19 @@ const Articles: CollectionConfig = {
         const publishing = merged.status === "published" || merged._status === "published";
         if (publishing) {
           const user = req.user as { id?: string | number; role?: string } | null;
-          if (!user?.id || !["admin", "reviewer"].includes(user.role || "")) {
+          const humanApprover = Boolean(user?.id && ["admin", "reviewer"].includes(user.role || ""));
+          // Publicação direta liberada no /admin (autoApproveSensitive): só a rota do
+          // editor-assistente monta este contexto no servidor. O recibo fica sem revisor e
+          // o site informa "aprovação automática", nunca revisão humana.
+          if (!humanApprover && context?.autoApproved === true) {
+            return {
+              ...data,
+              reviewer: null,
+              reviewedAt: new Date().toISOString(),
+              reviewedContentHash: contentHash(html),
+            };
+          }
+          if (!humanApprover || !user?.id) {
             throw new Error("Conteúdo sensível exige aprovação explícita de um revisor ou administrador autenticado.");
           }
           return {

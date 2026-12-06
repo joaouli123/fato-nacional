@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getArticles } from "@/lib/data/repository";
 import { scoreArticle } from "@/lib/agents/score";
+import { getPublicReviewStatus } from "@/lib/editorial-transparency";
 import { getCostData } from "@/lib/cost/generation-log";
 import {
   FileText,
@@ -141,6 +142,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         a.reviewer && a.reviewedAt && a.reviewedContentHash && a.reviewedVersionMatches === true
           ? { reviewerId: a.reviewer.id, approvedAt: a.reviewedAt, contentHash: a.reviewedContentHash }
           : undefined,
+      // Aprovação automática liberada no /admin: o portão já foi a barreira na publicação.
+      requireHumanReviewForSensitive: getPublicReviewStatus(a).kind === "automatic" ? false : undefined,
     }).score,
   }));
   const avgScore = scoredFiltered.length

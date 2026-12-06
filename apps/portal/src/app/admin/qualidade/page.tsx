@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getArticles } from "@/lib/data/repository";
 import { scoreArticle } from "@/lib/agents/score";
+import { getPublicReviewStatus } from "@/lib/editorial-transparency";
 import {
   ShieldCheck,
   Award,
@@ -35,6 +36,8 @@ export default async function QualidadePage({ searchParams }: { searchParams: Pr
         a.reviewer && a.reviewedAt && a.reviewedContentHash && a.reviewedVersionMatches === true
           ? { reviewerId: a.reviewer.id, approvedAt: a.reviewedAt, contentHash: a.reviewedContentHash }
           : undefined,
+      // Aprovação automática liberada no /admin: o portão já foi a barreira na publicação.
+      requireHumanReviewForSensitive: getPublicReviewStatus(a).kind === "automatic" ? false : undefined,
     }),
   );
 

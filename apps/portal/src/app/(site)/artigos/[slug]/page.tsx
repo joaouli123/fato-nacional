@@ -227,6 +227,14 @@ export default async function ArticlePage({ params }: Props) {
                   {formatDate(reviewStatus.reviewedAt)} (versão{" "}
                   <code>{reviewStatus.reviewedContentHash.replace(/^sha256:/i, "").slice(0, 12)}</code>).
                 </>
+              ) : reviewStatus.kind === "automatic" ? (
+                <>
+                  Publicação aprovada automaticamente pelo portão editorial em{" "}
+                  {formatDate(reviewStatus.reviewedAt)} (versão{" "}
+                  <code>{reviewStatus.reviewedContentHash.replace(/^sha256:/i, "").slice(0, 12)}</code>),
+                  com fontes oficiais checadas e sem revisão humana. É conteúdo informativo, não
+                  orientação individual.
+                </>
               ) : reviewStatus.kind === "none" ? (
                 <>Nenhum revisor humano está registrado para esta versão.</>
               ) : reviewStatus.kind === "stale" ? (

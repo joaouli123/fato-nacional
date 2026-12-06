@@ -34,6 +34,12 @@ export type AutomationSettings = {
   monthlyBudgetUsd: number;
   /** true = TODO post (não só YMYL) nasce como rascunho aguardando revisão humana. */
   requireHumanReviewAll: boolean;
+  /**
+   * true = tema sensível (finanças, risco alto) que passa no portão editorial (nota 92 e
+   * fonte oficial) publica direto, com recibo de aprovação automática e sem revisor humano.
+   * false = vai para a fila de revisão humana do /admin. requireHumanReviewAll vence esta opção.
+   */
+  autoApproveSensitive: boolean;
   updatedAt?: string;
   updatedBy?: string;
 };
@@ -66,6 +72,7 @@ export const DEFAULT_AUTOMATION_SETTINGS: AutomationSettings = {
   dailyBudgetUsd: 0,
   monthlyBudgetUsd: 0,
   requireHumanReviewAll: false,
+  autoApproveSensitive: false,
 };
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -119,6 +126,7 @@ export function sanitizeAutomationSettings(raw: Partial<AutomationSettings> | nu
     dailyBudgetUsd: clampMoney(input.dailyBudgetUsd, d.dailyBudgetUsd),
     monthlyBudgetUsd: clampMoney(input.monthlyBudgetUsd, d.monthlyBudgetUsd),
     requireHumanReviewAll: input.requireHumanReviewAll === true,
+    autoApproveSensitive: input.autoApproveSensitive === true,
     updatedAt: typeof input.updatedAt === "string" ? input.updatedAt : undefined,
     updatedBy: typeof input.updatedBy === "string" ? input.updatedBy : undefined,
   };

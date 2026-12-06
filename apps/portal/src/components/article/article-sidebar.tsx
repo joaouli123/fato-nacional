@@ -10,7 +10,9 @@ export function ArticleSidebar({ article }: { article: Article }) {
       <p>
         {review.kind === "verified"
           ? `Revisão humana registrada por ${review.reviewer.name}.`
-          : "Nenhuma revisão humana verificável registrada para esta versão."}
+          : review.kind === "automatic"
+            ? "Aprovação automática pelo portão editorial; sem revisão humana."
+            : "Nenhuma revisão humana verificável registrada para esta versão."}
       </p>
       <div className="meta">
         {article.tags.map((tag) => (

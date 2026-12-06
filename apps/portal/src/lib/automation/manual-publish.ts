@@ -17,8 +17,10 @@ import { absoluteUrl, slugify } from "@/lib/utils";
  * Publicação de um artigo já escrito e checado fora do portal (pauta, pesquisa e
  * redação feitas pelo editor-assistente). O portal não gera texto aqui: só valida
  * links e fontes, pontua com o mesmo portão da automação, busca a imagem de banco,
- * grava e publica. Temas sensíveis (YMYL ou risco alto) nunca são publicados por
- * este caminho: entram como rascunho na fila de revisão humana do /admin.
+ * grava e publica. Temas sensíveis (YMYL ou risco alto) vão para a fila de revisão
+ * humana do /admin, a não ser que o /admin libere a publicação direta
+ * (autoApproveSensitive): aí saem com recibo de aprovação automática, sem revisor, e o
+ * site informa isso ao leitor. "Exigir revisão humana para todos" vence essa opção.
  */
 
 export const AUTHOR_BY_CATEGORY: Record<string, string> = {
@@ -153,7 +155,7 @@ function stripLinks(html: string, shouldStrip: (href: string) => boolean): strin
 }
 
 export type ManualPublishResult =
-  | { ok: true; outcome: "dry_run" | "published" | "human_review_required" | "updated"; slug: string; url: string; score: number; warnings: string[]; removedLinks: string[]; sources: number }
+  | { ok: true; outcome: "dry_run" | "published" | "human_review_required" | "updated"; slug: string; url: string; score: number; warnings: string[]; removedLinks: string[]; sources: number; sensitive: boolean; autoApproved: boolean }
   | { ok: false; status: number; error: string; details?: unknown };
 
 export async function publishManualArticle(input: ManualArticle): Promise<ManualPublishResult> {
@@ -247,7 +249,18 @@ export async function publishManualArticle(input: ManualArticle): Promise<Manual
       .map((source) => [source.finalUrl || source.href, source] as const),
   ).values()];
   if (input.dryRun) {
-    return { ok: true, outcome: "dry_run", slug: input.slug, url, score: gate.score, warnings, removedLinks, sources: validSources.length };
+    return {
+      ok: true,
+      outcome: "dry_run",
+      slug: input.slug,
+      url,
+      score: gate.score,
+      warnings,
+      removedLinks,
+      sources: validSources.length,
+      sensitive: ymyl,
+      autoApproved: ymyl && settings.autoApproveSensitive && !settings.requireHumanReviewAll,
+    };
   }
 
   if (!r2Configured()) return { ok: false, status: 500, error: "R2 não configurado para a imagem." };
@@ -269,8 +282,10 @@ export async function publishManualArticle(input: ManualArticle): Promise<Manual
     Promise.all(validSources.map((source) => findOrCreateSource(payload, source))),
   ]);
 
-  // Sensível (YMYL) ou revisão humana obrigatória no /admin: rascunho na fila de revisão.
-  const reviewRequired = ymyl || settings.requireHumanReviewAll;
+  // Sensível (YMYL): fila de revisão humana, salvo se o /admin liberou a publicação
+  // direta (autoApproveSensitive). "Exigir revisão para todos" vence as duas opções.
+  const autoApproved = ymyl && settings.autoApproveSensitive && !settings.requireHumanReviewAll;
+  const reviewRequired = settings.requireHumanReviewAll || (ymyl && !autoApproved);
   const now = new Date();
   const nextReview = new Date(now.getTime() + (ymyl ? 90 : input.contentType === "news" ? 30 : 180) * 86_400_000);
   const data = {
@@ -300,10 +315,16 @@ export async function publishManualArticle(input: ManualArticle): Promise<Manual
     editorialRunId: `editor-assistente-${now.getTime()}`,
     primaryIntent: input.primaryIntent || input.summary,
     updateTriggers: ["mudança em fonte oficial", "queda de desempenho", "revisão programada"],
-    riskLevel: (reviewRequired ? "high" : "low") as "high" | "low",
+    riskLevel: (ymyl || reviewRequired ? "high" : "low") as "high" | "low",
     status: (reviewRequired ? "human_review" : "published") as "human_review" | "published",
     scores: { editorial: gate.score, checks: gate.checks },
-    qualityReport: { gate, linkAudit, origin: "editor-assistente", removedLinks },
+    qualityReport: {
+      gate,
+      linkAudit,
+      origin: "editor-assistente",
+      removedLinks,
+      approval: autoApproved ? "automatic" : reviewRequired ? "human_review_queue" : "standard",
+    },
     meta: { title: input.seoTitle, description: input.metaDescription },
     _status: (reviewRequired ? "draft" : "published") as "draft" | "published",
   };
@@ -317,8 +338,22 @@ export async function publishManualArticle(input: ManualArticle): Promise<Manual
       id: current.id,
       data: { ...data, ...(reviewRequired ? {} : { editorialUpdatedAt: now.toISOString() }) },
       overrideAccess: true,
+      // Só o servidor monta este contexto (não chega por HTTP): o hook de Articles grava
+      // o recibo de aprovação automática no lugar de exigir um revisor logado.
+      context: { autoApproved },
     });
-    return { ok: true, outcome: reviewRequired ? "human_review_required" : "updated", slug: input.slug, url, score: gate.score, warnings, removedLinks, sources: validSources.length };
+    return {
+      ok: true,
+      outcome: reviewRequired ? "human_review_required" : "updated",
+      slug: input.slug,
+      url,
+      score: gate.score,
+      warnings,
+      removedLinks,
+      sources: validSources.length,
+      sensitive: ymyl,
+      autoApproved,
+    };
   }
 
   await payload.create({
@@ -328,6 +363,7 @@ export async function publishManualArticle(input: ManualArticle): Promise<Manual
       ...(reviewRequired ? {} : { publishedAt: now.toISOString(), editorialUpdatedAt: now.toISOString() }),
     },
     overrideAccess: true,
+    context: { autoApproved },
   });
   return {
     ok: true,
@@ -338,5 +374,7 @@ export async function publishManualArticle(input: ManualArticle): Promise<Manual
     warnings,
     removedLinks,
     sources: validSources.length,
+    sensitive: ymyl,
+    autoApproved,
   };
 }

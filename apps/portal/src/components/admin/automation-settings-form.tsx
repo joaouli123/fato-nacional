@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Save, Plus, Trash2, Power, Wallet, CalendarClock, Tags, ShieldCheck } from "lucide-react";
+import { Save, Plus, Trash2, Power, Wallet, CalendarClock, Tags, ShieldCheck, ShieldAlert } from "lucide-react";
 import type { AutomationSettings, ScheduleEntry, AutomationSlot } from "@/lib/automation/settings";
 
 type Budget = {
@@ -154,7 +154,22 @@ export function AutomationSettingsForm({
             <input type="checkbox" checked={s.requireHumanReviewAll} onChange={(e) => patch({ requireHumanReviewAll: e.target.checked })} />
             <span style={{ fontSize: "0.9rem" }}>Exigir para TODOS os posts</span>
           </label>
-          <div className="saas-card__footer">YMYL sempre exige, independentemente desta opção.</div>
+          <div className="saas-card__footer">Ligada, todo post vai para a fila de revisão, inclusive os temas sensíveis.</div>
+        </div>
+
+        <div className="saas-card">
+          <div className="saas-card__header">
+            <span className="saas-card__title"><ShieldAlert size={14} style={{ verticalAlign: "-2px" }} /> Temas sensíveis</span>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", cursor: "pointer" }}>
+            <input type="checkbox" checked={s.autoApproveSensitive} onChange={(e) => patch({ autoApproveSensitive: e.target.checked })} />
+            <span style={{ fontSize: "0.9rem" }}>Publicar direto, sem revisão humana</span>
+          </label>
+          <div className="saas-card__footer">
+            {s.autoApproveSensitive
+              ? "Finanças e risco alto saem com nota mínima 92 e fonte oficial; o artigo informa \"aprovação automática\"."
+              : "Desligada, finanças e risco alto esperam aprovação na fila de revisão."}
+          </div>
         </div>
       </div>
 
