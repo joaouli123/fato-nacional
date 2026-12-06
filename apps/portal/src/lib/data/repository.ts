@@ -174,7 +174,7 @@ async function dbArticles(): Promise<Article[] | null> {
       collection: "articles",
       where: { _status: { equals: "published" } },
       depth: 1,
-      limit: 200,
+      limit: 1000,
       sort: "-publishedAt",
       overrideAccess: true,
     });
