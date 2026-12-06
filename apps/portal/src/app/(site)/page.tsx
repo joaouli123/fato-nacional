@@ -12,6 +12,9 @@ export const revalidate = 60;
 
 const PER_PAGE = 10;
 
+// Título da home no Google: nome + o que o portal cobre (até ~60 caracteres).
+const HOME_TITLE = "Fato Nacional: notícias do Brasil, finanças e tecnologia";
+
 type HomeProps = {
   searchParams: Promise<{ page?: string }>;
 };
@@ -20,7 +23,7 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
   const { page } = await searchParams;
   const pageNum = parsePageNumber(page);
   return {
-    title: pageNum === 1 ? { absolute: siteConfig.name } : `Últimas publicações — página ${pageNum}`,
+    title: pageNum === 1 ? { absolute: HOME_TITLE } : `Últimas publicações — página ${pageNum}`,
     description: siteConfig.description,
     alternates: { canonical: paginatedUrl("/", pageNum) },
   };
@@ -85,6 +88,9 @@ export default async function HomePage({
       </div>
 
       <div className="container main-layout">
+        <h1 className="sr-only">
+          {pageNum === 1 ? HOME_TITLE : `Últimas publicações do ${siteConfig.name} — página ${pageNum}`}
+        </h1>
         {/* 2. FEATURED HERO GRID */}
         {showHero && (
         <section className="featured-news-section">
@@ -115,7 +121,7 @@ export default async function HomePage({
                       <Clock size={12} /> {mainFeatured.readingTime} de leitura
                     </span>
                   </div>
-                  <h1>{mainFeatured.headline}</h1>
+                  <h2>{mainFeatured.headline}</h2>
                   <p>{mainFeatured.description}</p>
                   <div className="author-meta-row">
                     <span className="meta-item">

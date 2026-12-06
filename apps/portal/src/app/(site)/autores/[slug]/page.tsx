@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { findLegacyRedirect, legacyAuthorRedirects } from "@/lib/legacy-redirects";
 import { ArticleCard } from "@/components/site/article-card";
 import { getArticlesByAuthor, getAuthor, getAuthors } from "@/lib/data/repository";
 import { absoluteUrl } from "@/lib/utils";
@@ -27,7 +28,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AuthorPage({ params }: Props) {
   const { slug } = await params;
   const author = await getAuthor(slug);
-  if (!author) notFound();
+  if (!author) {
+    const legacy = findLegacyRedirect(legacyAuthorRedirects, slug);
+    if (legacy) permanentRedirect(legacy);
+    notFound();
+  }
   const articles = await getArticlesByAuthor(slug);
 
   const personJsonLd = {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { findLegacyRedirect, legacyTagRedirects } from "@/lib/legacy-redirects";
 import { ArticleCard } from "@/components/site/article-card";
 import { getArticlesByTag, getTag, getTags } from "@/lib/data/repository";
 import { absoluteUrl } from "@/lib/utils";
@@ -26,7 +27,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TagPage({ params }: Props) {
   const { slug } = await params;
   const tag = await getTag(slug);
-  if (!tag) notFound();
+  if (!tag) {
+    const legacy = findLegacyRedirect(legacyTagRedirects, slug);
+    if (legacy) permanentRedirect(legacy);
+    notFound();
+  }
   const articles = await getArticlesByTag(slug);
 
   return (

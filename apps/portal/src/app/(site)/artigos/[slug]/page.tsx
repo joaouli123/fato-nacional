@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { findLegacyRedirect, legacyArticleRedirects } from "@/lib/legacy-redirects";
 import { getArticle, getArticles, getCategory, getRelatedArticles } from "@/lib/data/repository";
 import { absoluteUrl, buildArticleToc, formatDate, safeHttpUrl, slugify } from "@/lib/utils";
 import { sanitizeArticleHtml } from "@/lib/sanitize";
@@ -61,7 +62,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ArticlePage({ params }: Props) {
   const { slug } = await params;
   const article = await getArticle(slug);
-  if (!article) notFound();
+  if (!article) {
+    const legacy = findLegacyRedirect(legacyArticleRedirects, slug);
+    if (legacy) permanentRedirect(legacy);
+    notFound();
+  }
   const editorialUpdatedAt = article.editorialUpdatedAt || article.updatedAt;
   const reviewStatus = getPublicReviewStatus(article);
   const imageSourceUrl = safeHttpUrl(article.imageSourceUrl);
