@@ -3,6 +3,7 @@
 // Uso, depois que o deploy terminar:
 //   node scripts/indexnow.mjs             avisa todas as páginas do sitemap
 //   node scripts/indexnow.mjs --conferir  só confere se a chave está no ar
+//   node scripts/indexnow.mjs <url> [url...]  avisa só esses endereços (post novo)
 //
 // A chave é pública por definição e mora em apps/portal/public/4f51d7e457d21a48208657f84464ea12.txt (nome igual ao conteúdo).
 // Não apagar esse arquivo: sem ele o IndexNow recusa os avisos.
@@ -35,7 +36,14 @@ if (noAr.trim() !== CHAVE) {
 console.log(`Chave no ar: ${LOCAL_CHAVE}`);
 if (process.argv.includes("--conferir")) process.exit(0);
 
-const urls = [...new Set(await enderecos(`https://${HOST}/sitemap.xml`))].filter((u) => new URL(u).host === HOST);
+// Endereços passados na linha de comando: avisa só eles (post novo), sem reenviar o site inteiro.
+const pedidos = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const origem = pedidos.length ? pedidos : await enderecos(`https://${HOST}/sitemap.xml`);
+const urls = [...new Set(origem)].filter((u) => new URL(u).host === HOST);
+if (urls.length === 0) {
+  console.error(`Nenhum endereço de ${HOST} para avisar.`);
+  process.exit(1);
+}
 const resposta = await fetch("https://api.indexnow.org/indexnow", {
   method: "POST",
   headers: { "Content-Type": "application/json; charset=utf-8", ...AGENTE },
